@@ -235,6 +235,9 @@ export const getMessages = query({
       senderId: v.id("users"),
       content: v.string(),
       messageType: v.union(v.literal("text"), v.literal("image"), v.literal("file")),
+      fileId: v.optional(v.id("_storage")),
+      fileName: v.optional(v.string()),
+      fileSize: v.optional(v.number()),
       replyTo: v.optional(v.id("messages")),
       editedAt: v.optional(v.number()),
       sender: v.object({
@@ -295,6 +298,9 @@ export const sendMessage = mutation({
     conversationId: v.id("conversations"),
     content: v.string(),
     messageType: v.union(v.literal("text"), v.literal("image"), v.literal("file")),
+    fileId: v.optional(v.id("_storage")),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
     replyTo: v.optional(v.id("messages")),
   },
   returns: v.id("messages"),
@@ -324,6 +330,9 @@ export const sendMessage = mutation({
       senderId: user._id,
       content: args.content,
       messageType: args.messageType,
+      fileId: args.fileId,
+      fileName: args.fileName,
+      fileSize: args.fileSize,
       replyTo: args.replyTo,
     });
 
@@ -433,5 +442,31 @@ export const updateLastSeen = mutation({
     }
 
     return null;
+  },
+});
+
+// Generate upload URL for images
+export const generateUploadUrl = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+// Get file URL from storage ID
+export const getFileUrl = query({
+  args: {
+    fileId: v.id("_storage"),
+  },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+
+    return await ctx.storage.getUrl(args.fileId);
   },
 });

@@ -10,6 +10,7 @@ import { api } from "../convex/_generated/api";
 import { SignInButton, SignUpButton, UserButton, useUser } from "@clerk/clerk-react";
 import { useState, useEffect } from "react";
 import { Id } from "../convex/_generated/dataModel";
+import { ImageUpload } from "./ImageUpload";
 
 export default function App() {
   return (
@@ -296,6 +297,7 @@ function ChatWindow({
   currentUser: any; 
 }) {
   const [messageText, setMessageText] = useState("");
+  const [showImageUpload, setShowImageUpload] = useState(false);
   const messages = useQuery(api.myFunctions.getMessages, { conversationId });
   const sendMessage = useMutation(api.myFunctions.sendMessage);
 
@@ -315,6 +317,10 @@ function ChatWindow({
     }
   };
 
+  const handleImageSent = () => {
+    setShowImageUpload(false);
+  };
+
   return (
     <div className="flex-1 flex flex-col">
       {/* Chat Header */}
@@ -325,49 +331,133 @@ function ChatWindow({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages?.map((message: any) => (
-          <div
-            key={message._id}
-            className={`flex ${message.senderId === currentUser._id ? 'justify-end' : 'justify-start'}`}
-          >
-            <div
-              className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                message.senderId === currentUser._id
-                  ? 'bg-green-500 text-white'
-                  : 'bg-gray-200 text-gray-900'
-              }`}
-            >
-              <p className="text-sm">{message.content}</p>
-              <p className={`text-xs mt-1 ${
-                message.senderId === currentUser._id ? 'text-green-100' : 'text-gray-500'
-              }`}>
-                {new Date(message._creationTime).toLocaleTimeString([], { 
-                  hour: '2-digit', 
-                  minute: '2-digit' 
-                })}
-              </p>
-            </div>
-          </div>
+          <MessageBubble 
+            key={message._id} 
+            message={message} 
+            currentUser={currentUser} 
+          />
         ))}
       </div>
 
       {/* Message Input */}
-      <div className="p-4 bg-white border-t border-gray-200">
-        <form onSubmit={handleSendMessage} className="flex space-x-2">
-          <input
-            type="text"
-            value={messageText}
-            onChange={(e) => setMessageText(e.target.value)}
-            placeholder="Type a message..."
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-gray-900 placeholder-gray-500"
+      <div className="bg-white border-t border-gray-200">
+        <div className="p-4">
+          <form onSubmit={handleSendMessage} className="flex space-x-2">
+            <input
+              type="text"
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              placeholder="Type a message..."
+              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent text-gray-900 placeholder-gray-500"
+            />
+            <button
+              type="button"
+              onClick={() => setShowImageUpload(!showImageUpload)}
+              className="px-3 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg cursor-pointer"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <button
+              type="submit"
+              disabled={!messageText.trim()}
+              className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            >
+              Send
+            </button>
+          </form>
+        </div>
+        
+        {showImageUpload && (
+          <ImageUpload 
+            conversationId={conversationId} 
+            onImageSent={handleImageSent} 
           />
-          <button
-            type="submit"
-            disabled={!messageText.trim()}
-            className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          >
-            Send
-          </button>
-        </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({ 
+  message, 
+  currentUser 
+}: { 
+  message: any; 
+  currentUser: any; 
+}) {
+  const imageUrl = useQuery(api.myFunctions.getFileUrl, 
+    message.fileId ? { fileId: message.fileId } : "skip"
+  );
+  const [imageError, setImageError] = useState(false);
+
+  const isOwnMessage = message.senderId === currentUser._id;
+
+  const formatFileSize = (bytes: number) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div className={`flex ${isOwnMessage ? 'justify-end' : 'justify-start'}`}>
+      <div
+        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
+          isOwnMessage
+            ? 'bg-green-500 text-white'
+            : 'bg-gray-200 text-gray-900'
+        }`}
+      >
+        {message.messageType === 'image' ? (
+          <div className="space-y-2">
+            {imageUrl && !imageError ? (
+              <div className="relative">
+                <img
+                  src={imageUrl}
+                  alt={message.fileName || 'Image'}
+                  className="max-w-full h-auto rounded-lg cursor-pointer"
+                  style={{ maxHeight: '300px' }}
+                  onError={() => setImageError(true)}
+                  onClick={() => window.open(imageUrl, '_blank')}
+                />
+                <div className="absolute top-2 right-2 bg-black bg-opacity-50 text-white text-xs px-2 py-1 rounded">
+                  Click to view full size
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center p-8 bg-gray-100 rounded-lg">
+                <div className="text-center">
+                  <svg className="w-8 h-8 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <p className="text-sm text-gray-500">Loading image...</p>
+                </div>
+              </div>
+            )}
+            {message.fileName && (
+              <p className="text-xs opacity-75">
+                📎 {message.fileName}
+                {message.fileSize && ` (${formatFileSize(message.fileSize)})`}
+              </p>
+            )}
+            {message.content && message.content !== message.fileName && (
+              <p className="text-sm">{message.content}</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm">{message.content}</p>
+        )}
+        <p className={`text-xs mt-1 ${
+          isOwnMessage ? 'text-green-100' : 'text-gray-500'
+        }`}>
+          {new Date(message._creationTime).toLocaleTimeString([], { 
+            hour: '2-digit', 
+            minute: '2-digit' 
+          })}
+        </p>
       </div>
     </div>
   );

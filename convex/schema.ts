@@ -30,6 +30,9 @@ export default defineSchema({
     senderId: v.id("users"),
     content: v.string(),
     messageType: v.union(v.literal("text"), v.literal("image"), v.literal("file")),
+    fileId: v.optional(v.id("_storage")),
+    fileName: v.optional(v.string()),
+    fileSize: v.optional(v.number()),
     replyTo: v.optional(v.id("messages")),
     editedAt: v.optional(v.number()),
   })
